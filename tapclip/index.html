@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Tapclip — 撮影中に画面をタップするだけ。長い動画が、良い場面だけのショート動画集になります。">
+<link rel="canonical" href="https://kenchiiiii1234.github.io/tapclip/">
+<meta property="og:title" content="Tapclip — Highlight Camera">
+<meta property="og:description" content="撮影中に画面をタップするだけ。長い動画が、良い場面だけのショート動画集になります。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kenchiiiii1234.github.io/tapclip/">
+<meta property="og:image" content="https://kenchiiiii1234.github.io/tapclip/img/hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<title>Tapclip</title>
+<style>
+  /*
+    中間色は CatDays（catdays.app）の実物から取った値をそのまま使う。
+    ブランド色だけ Tapclip の朱色に置き換えてある。地は1色。節ごとに変えない。
+
+    🔴 CatDays から学んだ一番大事なこと: ブランド色を「塗り用」と「文字用」の
+       2つに分けている。薄いブランド色は文字にすると読めないため。
+       Tapclip の朱色 #FD5340 も地の上で 3.00 : 1 しかなく、文字には使えない。
+
+    🔴 実測（置く前に計算した値。勘で置いていない）
+       ink       #3B2E26 on #FAF6EE … 12.14 : 1  ✅
+       soft      #7A6D63 on #FAF6EE …  4.64 : 1  ✅（ここが下限。これ以上薄くしない）
+       soft      #7A6D63 on #F1E9DA …  4.15 : 1  ❌ 濃いクリームの上に soft を置かない
+       朱色      #FD5340 on #FAF6EE …  3.00 : 1  ❌ 文字に使わない。塗りと丸だけ
+       濃い朱色  #C7351F on #FAF6EE …  4.92 : 1  ✅ 文字にはこちらを使う
+       白文字 on 朱色                …  3.24 : 1  ⚠️ 大きい太字(19px/700)でのみ成立
+  */
+  :root {
+    --ground:  #FAF6EE;
+    --surface: #FFFFFF;
+    --deep:    #F1E9DA;
+    --ink:     #3B2E26;
+    --soft:    #7A6D63;
+    --line:    #EAE2D6;
+    --accent:  #FD5340;
+    --accent-text: #C7351F;
+    /* 🔴 ボタンだけ Apple の青（apple.com の「購入」ボタンと同じ値）。
+       白文字とのコントラストは実測 4.70 : 1 で、朱色の 3.24 : 1 より読みやすい。
+       ブランド色（朱色）は節の頭の丸とワードマークに残してある。 */
+    --apple:   #0071E3;
+    --apple-d: #005BB8;
+    --shadow: 0 18px 44px rgba(59, 46, 38, 0.10);
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: -apple-system, system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+                 "Yu Gothic", Meiryo, "Segoe UI", sans-serif;
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.ja { line-height: 1.85; }
+
+  img { display: block; max-width: 100%; }
+
+  h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 600; }
+  /* 🔴 下限（28/22）を上げないこと。iPhone SE（幅375px）で使える幅は 327px しかなく、
+     日本語は全角なので「文字数 × サイズ」がそのまま幅になる。
+     h1 を 30px に戻すと `画面をタップするだけ。`（11文字＝330px）が入らず、
+     h2 を 24px に戻すと `長尺の動画が、名シーンだけの`（14文字＝336px）が入らない。
+     どちらも送り仮名の途中で割れる。 */
+  h1 { font-size: clamp(28px, 4.2vw, 48px); line-height: 1.2; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(22px, 2.7vw, 30px); line-height: 1.3; letter-spacing: -0.015em; }
+  h3 { font-size: 17px; }
+  /* 🔴 一行を長くしないこと。CatDays は 448px（max-w-md）で折り返している。
+     日本語は全角なので、長い行は目で追えなくなる。 */
+  p  { margin: 0; max-width: 34rem; }
+
+  /* 🔴 日本語は単語の切れ目が無いので、幅任せにすると必ず送り仮名の途中で割れる。
+     実際に出ていた: `できま`/`す。` `簡単`/`に` `そ`/`うゆうとこに` `名場面`/`集`。
+     英語は空白で折れるのでこれが起きない（英語のブロックには付けないこと）。
+
+     🔴 対策は `<b class=b>` で文節を包むこと。inline-block の中では折れないので、
+        割れる位置が文節の境界だけになる。画面幅に依存しないので `<br>` と違って
+        PC でも変な位置に改行が入らない。
+     🔴 `word-break: auto-phrase`（自動で文節折り）に頼らないこと。
+        iOS Safari が対応しているか確かめられず、対応していなければ黙って元の割れ方に戻る。
+     🔴 塊は 11文字以内にすること。画面幅（SE で 327px）を超えると、その塊自身が割れる。
+     🔴 タグの間に改行・空白を入れないこと。inline-block の間の空白は表示される。 */
+  .b { display: inline-block; }
+
+  /* 🔴 スマホでだけ効く改行。折り返す位置をユーザーが指定した箇所に入れてある。
+     中央揃えは行ごとに頭の位置が変わるので、**どこで折るかが見え方そのもの**になる。
+     🔴 素の `<br>` にしないこと。PC では1行に収まる文が固定で3〜4行に割れる。
+        `display: none` の `<br>` は改行しないので、PC は幅任せ（＋文節包み）のまま。
+     🔴 `.b` の文節包みを外さないこと。指定より狭い端末（iPhone SE など）では
+        この改行に加えて自然な折り返しが起き、そのときの割れ方を支えているのが `.b`。 */
+  .sp-br { display: none; }
+  @media (max-width: 560px) { .sp-br { display: inline; } }
+  body.ja h1 { line-height: 1.32; }
+  body.ja h2 { line-height: 1.42; }
+
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 8px;
+  }
+
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 88px 0; }
+  /* 🔴 スマホでは節の間を詰める。88px のままだと全長が 6700px＝8画面分になり、
+     指で送っても送っても終わらない。PC は広いので 88px のままでよい。 */
+  /* 🔴 節と節の空きは「前の節の padding-bottom ＋ 次の節の padding-top」で決まる。
+     54px にしていたときは 108〜112px あり、iPhone の画面（852px）の 13% が
+     ただの空白だった。34px にして 68px にしてある。数字を戻すなら両方見ること。 */
+  @media (max-width: 560px) {
+    section { padding: 34px 0; }
+    .wrap { padding: 0 20px; }
+  }
+  .lede { font-size: clamp(16px, 1.4vw, 18px); line-height: 1.75; color: var(--soft); }
+
+  /* 🔴 見出し・サブ・ボタンは中央に置く（2026-09-02 ユーザー決定。CatDays と同じ形）。
+     🔴 `p` に `margin-inline: auto` が要る。`max-width: 34rem` があるので、
+        これが無いと文字だけ中央・箱は左のままで、幅の広い画面ほどずれて見える。
+     🔴 対比カードの中だけは左に戻す。手順の一覧なので、行頭が揃っていないと
+        6手順と3手順の長さの差が読み取れない。 */
+  header .wrap, section .wrap { text-align: center; }
+  /* 🔴 サブも中央揃えのまま（2026-09-02 ユーザー決定。左詰めは一度入れて取り消した）。
+     中央揃えは行ごとに頭の位置が変わるので、**折り返す位置を人が決めていることが前提**。
+     文節包み（`.b`）を外すとここが破綻する。 */
+  header p, section p { margin-inline: auto; }
+  .cta-row { justify-content: center; }
+  .ba-col { text-align: left; }
+
+  /* 節の頭。🔴 朱色の文字は 2.80:1 なので、朱色は丸だけ。文字は soft。 */
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 14px; font-weight: 600; color: var(--soft); margin-bottom: 16px;
+  }
+  .eyebrow::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+
+  /* ---- 上のバー ---------------------------------------------------------- */
+  .topbar {
+    display: flex; align-items: center; gap: 14px;
+    max-width: 1060px; margin: 0 auto; padding: 22px 24px 0;
+  }
+  .wordmark { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+  .wordmark span { color: var(--accent); }
+  /* 🔴 `margin-left: auto` を戻さないこと。ボタンの `margin: 0 auto` と取り合いになり、
+     余白が3分割されてボタンが中央からずれる。 */
+  .langs { display: flex; flex: none; }
+  .langs button {
+    font: inherit; font-size: 13px; font-weight: 700;
+    background: transparent; color: var(--soft);
+    border: 1.5px solid var(--line); cursor: pointer; padding: 6px 15px;
+  }
+  .langs button:first-child { border-radius: 999px 0 0 999px; }
+  .langs button:last-child  { border-radius: 0 999px 999px 0; border-left: 0; }
+  .langs button[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+
+  /* ---- ボタン ------------------------------------------------------------ */
+  .cta-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--accent); color: #fff; text-decoration: none;
+    /* 🔴 19px/700 を落とさないこと。白文字 on 朱色は 3.24:1 で、
+       大きい太字のときだけ基準を満たす。小さくすると読めなくなる。 */
+    font-weight: 700; font-size: 19px; padding: 15px 28px; border-radius: 999px;
+    background: var(--apple);
+    box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
+    transition: transform 140ms ease;
+  }
+  .cta:hover { transform: translateY(-2px); }
+  /* 🔴 スマホでは全幅にする。文字が2行に割れて縦長の塊になるのを防ぎ、
+     どこを押せばよいかが迷いようのない形になる。 */
+  @media (max-width: 560px) {
+    .cta { width: 100%; justify-content: center; text-align: center; }
+    .cta-row { width: 100%; }
+  }
+  .cta-note { font-size: 15px; color: var(--soft); }
+  /* リンゴのマーク。文字と同じ色で、大きさも文字に連動させる（em） */
+  .cta .ico { width: 1.05em; height: 1.05em; margin-top: -0.16em; flex: none; }
+
+  /* ---- 上のバーのボタン ---------------------------------------------------- */
+  .cta-mini {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin: 0 auto;
+    background: var(--apple); color: #fff; text-decoration: none;
+    font-weight: 700; font-size: 13px; padding: 7px 14px; border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cta-mini .ico { width: 1.05em; height: 1.05em; margin-top: -0.12em; flex: none; }
+  /* 🔴 iPhone SE（幅375px）では上のバーに 3つ並べると入らない。
+     ワードマーク 75px ＋ ボタン ＋ 言語切替 105px で使える幅は 327px しかない。
+     字を削るのではなく左右の余白を詰めて収める。 */
+  @media (max-width: 560px) {
+    .cta-mini { font-size: 12px; padding: 6px 11px; gap: 5px; }
+  }
+
+  /* ---- ヒーロー ---------------------------------------------------------- */
+  .hero { padding: 54px 0 92px; }
+  @media (max-width: 560px) { .hero { padding: 20px 0 34px; } }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 52px; align-items: center; }
+  @media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; gap: 36px; } }
+  .hero h1 { margin-bottom: 18px; }
+  .hero .lede { margin-bottom: 28px; }
+
+  .photo {
+    border-radius: 24px; overflow: hidden;
+    border: 1.5px solid var(--line); box-shadow: var(--shadow); background: var(--surface);
+  }
+  /* 🔴 スマホでは写真の高さに上限を付けること。縦長（1:1.62）のまま出すと
+     高さ 573px ＝ 画面の 67% を1枚で占め、**必ず画面をまたいで切れる**。
+     指を止めるたびに次の画面の頭が「写真の断片」から始まり、
+     何の節なのか分からない画面が3つできていた（2026-09-02 に実測）。
+     🔴 `object-position` を中央から動かさないこと。3枚とも主役（手とiPhone）が
+        中央にあり、上下を等しく削るのが唯一きれいに収まる切り方。 */
+  @media (max-width: 560px) {
+    .photo img { max-height: 430px; object-fit: cover; width: 100%; }
+  }
+
+  /* ---- 問いかけ ---------------------------------------------------------- */
+  .ask { text-align: center; padding: 96px 0; }
+  @media (max-width: 560px) { .ask { padding: 36px 0; } }
+  .ask h2 { font-size: clamp(23px, 3.2vw, 38px); }
+  .ask .lede { margin: 22px auto 0; max-width: 36rem; }
+  /* 溜まり続けるフォルダ。下端を地の色へ溶かして「まだ続く」ことを示す。 */
+  .folder { position: relative; max-width: 330px; margin: 40px auto 0; }
+  .folder img { border-radius: 20px; border: 1.5px solid var(--line); width: 100%; }
+  .folder .dur {
+    position: absolute; color: #FFFFFF; font-size: 10.5px; font-weight: 600;
+    letter-spacing: 0.01em; font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+  }
+  .folder::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%;
+    border-radius: 0 0 20px 20px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(250,246,238,0) 0%, var(--ground) 92%);
+  }
+
+  /* ---- 【3】いままで と Tapclip ------------------------------------------ */
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 40px; }
+  @media (max-width: 760px) { .ba { grid-template-columns: 1fr; } }
+  /* 🔴 スマホでは2枚あわせて1画面に収めること。この節の値は
+     「6手順 → 3手順」という対比そのものが売りで、**同時に見えないと伝わらない**。
+     詰める前は合計 863px あり、iPhone 16（852px）にわずかに入らず、
+     指を止めた位置によってはどちらか片方しか見えなかった。 */
+  @media (max-width: 560px) {
+    /* 🔴 スマホでも2列のまま横に並べること。縦に積むと合計 941px になり
+       1画面（852px）に入らず、指を止めた位置でどちらか片方しか見えない。
+       そして**縦に積むと「長いリスト」と「短いリスト」が別々に見えるだけ**で、
+       6手順 → 3手順という差そのものが見えない。横に並べて初めて差が絵になる。 */
+    .ba { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+    .ba-col { padding: 16px 12px 18px; border-radius: 18px; }
+    .ba-label { margin-bottom: 8px; font-size: 13px; }
+    .ba-col li { padding: 7px 0; font-size: 13px; line-height: 1.5; }
+    .ba-note { margin-top: 20px; }
+  }
+  .ba-col {
+    background: var(--surface); border: 1.5px solid var(--line);
+    border-radius: 24px; padding: 28px 26px 30px;
+  }
+  .ba-col.now { border-color: var(--accent); box-shadow: var(--shadow); }
+  /* 🔴 見出しの文字を朱色にしないこと（2.80:1 で読めない）。丸だけ朱色にする。 */
+  .ba-label {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 14.5px; font-weight: 600; color: var(--soft); margin-bottom: 16px;
+  }
+  .ba-col.now .ba-label { color: var(--accent-text); }
+  .ba-col.now .ba-label::before {
+    content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
+  }
+  .ba-col ol { list-style: none; margin: 0; padding: 0; }
+  .ba-col li {
+    padding: 12px 0; font-size: 16px; color: var(--soft);
+    border-bottom: 1.5px solid var(--line);
+  }
+  .ba-col li:last-child { border-bottom: 0; }
+  .ba-col.now li { color: var(--ink); }
+  .ba-col.now li:last-child { font-weight: 600; }
+  .ba-note { margin-top: 28px; }
+
+  /* ---- 【4】 ------------------------------------------------------------- */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 52px; align-items: center; }
+  @media (max-width: 880px) { .duo { grid-template-columns: 1fr; gap: 32px; } }
+  .beats { display: grid; gap: 18px; margin-top: 22px; }
+  .beats p { color: var(--soft); font-size: 16.5px; }
+  .beats p:first-child { color: var(--ink); font-size: 19px; font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) { .cta { transition: none; } }
+
+  /* ---- 【5】場面 --------------------------------------------------------- */
+  .scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 38px; }
+  @media (max-width: 880px) { .scenes { grid-template-columns: repeat(2, 1fr); gap: 16px; } }
+  .scenes figure { margin: 0; }
+  .scenes img { border-radius: 18px; border: 1.5px solid var(--line); width: 100%; }
+  .scenes figcaption { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--ink); text-align: center; }
+
+  /* ---- 締め -------------------------------------------------------------- */
+  .end { text-align: center; padding: 88px 0 96px; }
+  @media (max-width: 560px) {
+    .end { padding: 34px 0 36px; }
+    .end .photo { margin-bottom: 26px; }
+    footer { padding: 20px 0 28px; }
+  }
+  .end .photo { max-width: 760px; margin: 0 auto 46px; }
+  .end .cta-row { justify-content: center; margin-top: 28px; }
+
+  footer {
+    border-top: 1.5px solid var(--line); padding: 26px 0 44px;
+    font-size: 14px; color: var(--soft);
+    display: flex; gap: 22px; flex-wrap: wrap; align-items: center;
+  }
+  footer a { text-decoration: none; font-weight: 500; }
+  footer a:hover { color: var(--ink); }
+  footer .sp { margin-left: auto; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="apple" viewBox="0 0 16 16"><path fill="currentColor" d="M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516.024.034 1.52.087 2.475-1.258.955-1.345.762-2.391.728-2.43m3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422.212-2.189 1.675-2.789 1.698-2.854s-.597-.79-1.254-1.157a3.7 3.7 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116-.508.139-1.653.589-1.968.607-.316.018-1.256-.522-2.267-.665-.647-.125-1.333.131-1.824.328-.49.196-1.422.754-2.074 2.237-.652 1.482-.311 3.83-.067 4.56s.625 1.924 1.273 2.796C3.61 15.853 4.294 16 4.478 16s.933-.16 1.638-.336c.664-.166 1.28-.135 1.55-.133.27.002.75.02 1.416.24.667.22 1.15.28 1.65.14.5-.14 1.27-.7 1.65-1.28.38-.58.76-1.36.86-1.61.1-.25.16-.42.16-.5z"/></symbol></svg>
+
+<div class="topbar-bg"><div class="topbar">
+  <span class="wordmark">Tap<span>clip</span></span>
+  <a class="cta-mini" href="https://apps.apple.com/app/tapclip-highlight-camera/id6797718439"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#apple"/></svg><span>App Store</span></a>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" id="btn-en" aria-pressed="true">EN</button>
+    <button type="button" id="btn-ja" aria-pressed="false">日本語</button>
+  </div>
+</div></div>
+
+<!-- ===================== ENGLISH ===================== -->
+<div id="en">
+
+  <header class="hero"><div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <h1>Just tap the screen while you film.</h1>
+        <p class="lede">Tapclip cuts out what happened around your tap, so you end up with a reel of the good parts and none of the boring ones.</p>
+      </div>
+      <div class="photo"><img src="img/hero.jpg" alt="Filming a football match on an iPhone running Tapclip."></div>
+    </div>
+  </div></header>
+
+  <section class="ask"><div class="wrap">
+    <h2>You filmed the whole game, and now finding the part you wanted is the hard bit.</h2>
+    <p class="lede">Hunting through long footage for the good parts is why so many videos sit in the camera roll and never get watched again. Tapclip takes that job away.</p>
+    <div class="folder"><img src="img/folder.jpg" alt="A camera roll filling up with long videos.">
+      <span class="dur" style="right:69.0%;bottom:82.3%">27:35</span>
+      <span class="dur" style="right:35.5%;bottom:82.3%">18:47</span>
+      <span class="dur" style="right:2.5%;bottom:82.3%">41:12</span>
+      <span class="dur" style="right:69.0%;bottom:64.6%">52:09</span>
+      <span class="dur" style="right:35.5%;bottom:64.6%">36:22</span>
+      <span class="dur" style="right:2.5%;bottom:64.6%">22:53</span>
+      <span class="dur" style="right:69.0%;bottom:46.9%">1:24:07</span>
+      <span class="dur" style="right:35.5%;bottom:46.9%">12:40</span>
+      <span class="dur" style="right:2.5%;bottom:46.9%">45:31</span>
+      <span class="dur" style="right:69.0%;bottom:29.2%">31:47</span>
+      <span class="dur" style="right:35.5%;bottom:29.2%">1:12:33</span>
+      <span class="dur" style="right:2.5%;bottom:29.2%">24:18</span>
+      <span class="dur" style="right:69.0%;bottom:11.5%">48:05</span>
+      <span class="dur" style="right:35.5%;bottom:11.5%">15:29</span>
+      <span class="dur" style="right:2.5%;bottom:11.5%">1:03:52</span>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <span class="eyebrow">With Tapclip</span>
+    <h2>Long footage becomes a short reel of nothing but the good parts.</h2>
+    <div class="ba">
+      <div class="ba-col">
+        <div class="ba-label">Until now</div>
+        <ol>
+          <li>Film</li>
+          <li>Sit down and watch the whole thing back</li>
+          <li>Look for the good parts</li>
+          <li>Watch just those</li>
+          <li>Look for them all over again next time</li>
+          <li>Stop watching. It piles up in the camera roll.</li>
+        </ol>
+      </div>
+      <div class="ba-col now">
+        <div class="ba-label">Tapclip</div>
+        <ol>
+          <li>Film</li>
+          <li>Tap when something good happens</li>
+          <li>A reel with none of the boring parts</li>
+        </ol>
+      </div>
+    </div>
+    <p class="lede ba-note">The searching, and the long videos piling up, both go away.</p>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="duo">
+      <div>
+        <span class="eyebrow">How you use it</span>
+        <h2>Tap the screen while you film, when something good happens.</h2>
+        <div class="beats">
+          <p>Tapclip keeps what happened either side of your tap, so a reel of just the good parts comes out of it.</p>
+          <p>Afterwards you can still move the start and the end of each one.</p>
+        </div>
+      </div>
+      <div class="photo"><img src="img/tap-en.jpg" alt="A dog caught mid-leap, with the seconds before and after the tap marked."></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <span class="eyebrow">Where it fits</span>
+    <h2>When do you film?</h2>
+    <div class="scenes">
+      <figure><img src="img/scene-1-youth-sports.jpg" alt=""><figcaption>Youth sports</figcaption></figure>
+      <figure><img src="img/scene-2-birthday.jpg" alt=""><figcaption>Birthdays</figcaption></figure>
+      <figure><img src="img/scene-3-pets.jpg" alt=""><figcaption>Pets</figcaption></figure>
+      <figure><img src="img/scene-4-travel.jpg" alt=""><figcaption>Travel</figcaption></figure>
+      <figure><img src="img/scene-5-live.jpg" alt=""><figcaption>Live music</figcaption></figure>
+      <figure><img src="img/scene-6-stadium.jpg" alt=""><figcaption>At the game</figcaption></figure>
+    </div>
+    <p class="lede" style="margin-top:30px">The longer the video, the more of a chore it is to go back through. That is where Tapclip earns its place.</p>
+  </div></section>
+
+  <section><div class="wrap">
+    <span class="eyebrow">What you walk away with</span>
+    <h2>Save the finished reel as it is.</h2>
+    <p class="lede" style="margin-top:18px">Save each clip on its own, or all of them together as one video. Drop the ones you did not mean to make, and move the start and end of the ones you keep.</p>
+  </div></section>
+
+  <section class="end"><div class="wrap">
+    <div class="photo"><img src="img/surf.jpg" alt="Tapclip showing the clips gathered from a surfing session."></div>
+    <h2>By the time you stop filming,<br>the video you wanted is made.</h2>
+    <div class="cta-row">
+      <a class="cta" href="https://apps.apple.com/app/tapclip-highlight-camera/id6797718439"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#apple"/></svg><span>Download on the App Store</span></a>
+    </div>
+  </div></section>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div id="ja" hidden>
+
+  <header class="hero"><div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <h1><span class="b">動画の撮影中に</span><br><span class="b">画面を</span><span class="b">タップするだけ。</span></h1>
+        <p class="lede"><span class="b">タップした前後を</span><span class="b">切り抜いて</span><br class="sp-br"><span class="b">退屈なシーンの</span><span class="b">無い名場面集が</span><span class="b">できます。</span></p>
+      </div>
+      <div class="photo"><img src="img/hero.jpg" alt="サッカーの試合をTapclipで撮っているところ。"></div>
+    </div>
+  </div></header>
+
+  <section class="ask"><div class="wrap">
+    <h2><span class="b">動画を</span><span class="b">撮影したが</span><br><span class="b">見たいシーンが</span><span class="b">どこにあるか</span><br><span class="b">探すのが</span><span class="b">大変、、、</span></h2>
+    <p class="lede"><span class="b">長い動画から</span><span class="b">見たいシーンを</span><span class="b">探す手間のせいで、</span><br class="sp-br"><span class="b">結局見ない動画が</span><span class="b">沢山フォルダーに</span><span class="b">残っています。</span><br class="sp-br"><span class="b">Tapclipは</span><span class="b">その作業を</span><span class="b">無くすアプリです。</span></p>
+    <div class="folder"><img src="img/folder.jpg" alt="長い動画が溜まっていくフォルダー。">
+      <span class="dur" style="right:69.0%;bottom:82.3%">27:35</span>
+      <span class="dur" style="right:35.5%;bottom:82.3%">18:47</span>
+      <span class="dur" style="right:2.5%;bottom:82.3%">41:12</span>
+      <span class="dur" style="right:69.0%;bottom:64.6%">52:09</span>
+      <span class="dur" style="right:35.5%;bottom:64.6%">36:22</span>
+      <span class="dur" style="right:2.5%;bottom:64.6%">22:53</span>
+      <span class="dur" style="right:69.0%;bottom:46.9%">1:24:07</span>
+      <span class="dur" style="right:35.5%;bottom:46.9%">12:40</span>
+      <span class="dur" style="right:2.5%;bottom:46.9%">45:31</span>
+      <span class="dur" style="right:69.0%;bottom:29.2%">31:47</span>
+      <span class="dur" style="right:35.5%;bottom:29.2%">1:12:33</span>
+      <span class="dur" style="right:2.5%;bottom:29.2%">24:18</span>
+      <span class="dur" style="right:69.0%;bottom:11.5%">48:05</span>
+      <span class="dur" style="right:35.5%;bottom:11.5%">15:29</span>
+      <span class="dur" style="right:2.5%;bottom:11.5%">1:03:52</span>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <span class="eyebrow">Tapclipを使うと</span>
+    <h2><span class="b">長尺の動画が、</span><span class="b">名シーンだけの</span><br><span class="b">ショート動画に</span><span class="b">なります。</span></h2>
+    <div class="ba">
+      <div class="ba-col">
+        <div class="ba-label">いままで</div>
+        <ol>
+          <li>撮る</li>
+          <li><span class="b">撮り終わった</span><span class="b">長尺動画を</span><span class="b">見返す</span></li>
+          <li><span class="b">良い場面を</span><span class="b">探す</span></li>
+          <li>そこだけ見る</li>
+          <li><span class="b">次に見たい時に</span><span class="b">また探す</span></li>
+          <li><span class="b">見なくなって</span><span class="b">フォルダーに</span><span class="b">溜まる</span></li>
+        </ol>
+      </div>
+      <div class="ba-col now">
+        <div class="ba-label">Tapclip</div>
+        <ol>
+          <li>撮る</li>
+          <li><span class="b">良い場面で</span><span class="b">タップする</span></li>
+          <li><span class="b">退屈なシーンの</span><span class="b">ない名場面が</span><span class="b">完成</span></li>
+        </ol>
+      </div>
+    </div>
+    <p class="lede ba-note"><span class="b">今までの探す手間や</span><span class="b">フォルダーに</span><span class="b">溜まり続ける</span><br class="sp-br"><span class="b">長尺動画を</span><span class="b">無くすことが</span><span class="b">できます。</span></p>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="duo">
+      <div>
+        <span class="eyebrow">使い方は？</span>
+        <h2><span class="b">撮影中に</span><span class="b">良い場面で</span><br><span class="b">画面を</span><span class="b">タップする。</span></h2>
+        <div class="beats">
+          <p><span class="b">Tapclipは</span><span class="b">タップした前後も</span><span class="b">切り取るので</span><span class="b">簡単に</span><span class="b">名場面だけの動画が</span><span class="b">できます。</span></p>
+          <p><span class="b">撮影後に</span><span class="b">名場面動画の</span><br class="sp-br"><span class="b">前後の時間も</span><span class="b">調整できます。</span></p>
+        </div>
+      </div>
+      <div class="photo"><img src="img/tap-ja.jpg" alt="跳ねている犬。タップの前後が印になっているところ。"></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <span class="eyebrow">使用シーンは？</span>
+    <h2><span class="b">こんな時に</span><span class="b">Tapclipを</span><span class="b">使って下さい。</span></h2>
+    <div class="scenes">
+      <figure><img src="img/scene-1-youth-sports.jpg" alt=""><figcaption>子供のスポーツ</figcaption></figure>
+      <figure><img src="img/scene-2-birthday.jpg" alt=""><figcaption>誕生日パーティー</figcaption></figure>
+      <figure><img src="img/scene-3-pets.jpg" alt=""><figcaption>ペット</figcaption></figure>
+      <figure><img src="img/scene-4-travel.jpg" alt=""><figcaption>旅行</figcaption></figure>
+      <figure><img src="img/scene-5-live.jpg" alt=""><figcaption>ライブ</figcaption></figure>
+      <figure><img src="img/scene-6-stadium.jpg" alt=""><figcaption>スポーツ観戦</figcaption></figure>
+    </div>
+    <p class="lede" style="margin-top:30px"><span class="b">動画が長ければ</span><span class="b">長いほど</span><br class="sp-br"><span class="b">見返すのが</span><span class="b">手間になります。</span><br class="sp-br"><span class="b">そんな手間を</span><span class="b">無くすために</span><br class="sp-br"><span class="b">Tapclipを</span><span class="b">使用して下さい。</span></p>
+  </div></section>
+
+  <section><div class="wrap">
+    <span class="eyebrow">撮影後は？</span>
+    <h2><span class="b">完成した</span><span class="b">ショート動画を</span><br><span class="b">そのまま</span><span class="b">保存できます。</span></h2>
+    <p class="lede" style="margin-top:18px"><span class="b">名場面ごとに保存も</span><br class="sp-br"><span class="b">全ての名場面を</span><span class="b">まとめて保存も</span><span class="b">できます。</span><br class="sp-br"><span class="b">いらないシーンの</span><span class="b">削除も</span><br class="sp-br"><span class="b">前後の時間の</span><span class="b">調整も可能です。</span></p>
+  </div></section>
+
+  <section class="end"><div class="wrap">
+    <div class="photo"><img src="img/surf.jpg" alt="サーフィンの撮影で集まったクリップ。"></div>
+    <h2><span class="b">撮影後には</span><span class="b">見たいシーンだけの</span><span class="b">動画が</span><span class="b">完成しています。</span></h2>
+    <div class="cta-row">
+      <a class="cta" href="https://apps.apple.com/app/tapclip-highlight-camera/id6797718439"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#apple"/></svg><span>App Store でダウンロード</span></a>
+    </div>
+  </div></section>
+</div>
+
+<div class="wrap"><footer>
+  <a href="https://kenchiiiii1234.github.io/tapclip-privacy/" id="f-priv">Privacy policy</a>
+  <a href="https://kenchiiiii1234.github.io/tapclip-support/" id="f-supp">Support</a>
+  <span class="sp" id="f-made">Made by one person.</span>
+</footer></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var FOOT = {
+    en: { priv: 'Privacy policy', supp: 'Support', made: 'Made by one person.' },
+    ja: { priv: 'プライバシーポリシー', supp: 'サポート', made: '個人開発でつくっています。' }
+  };
+  var btnEn = document.getElementById('btn-en');
+  var btnJa = document.getElementById('btn-ja');
+
+  function setLang(lang) {
+    var isJa = lang === 'ja';
+    document.getElementById('en').hidden = isJa;
+    document.getElementById('ja').hidden = !isJa;
+    document.body.classList.toggle('ja', isJa);
+    document.documentElement.lang = isJa ? 'ja' : 'en';
+    btnEn.setAttribute('aria-pressed', String(!isJa));
+    btnJa.setAttribute('aria-pressed', String(isJa));
+    var f = FOOT[lang];
+    document.getElementById('f-priv').textContent = f.priv;
+    document.getElementById('f-supp').textContent = f.supp;
+    document.getElementById('f-made').textContent = f.made;
+    try { localStorage.setItem('tapclip-lang', lang); } catch (err) { /* 保存できなくても動く */ }
+  }
+
+  btnEn.addEventListener('click', function () { setLang('en'); });
+  btnJa.addEventListener('click', function () { setLang('ja'); });
+
+  var saved = null;
+  try { saved = localStorage.getItem('tapclip-lang'); } catch (err) { saved = null; }
+  if (saved !== 'en' && saved !== 'ja') {
+    saved = (navigator.language || '').toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en';
+  }
+  setLang(saved);
+})();
+</script>
+
+</body>
+</html>
